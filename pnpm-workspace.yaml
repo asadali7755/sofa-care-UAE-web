@@ -13,3 +13,10 @@ onlyBuiltDependencies:
 # equal to Hostinger's one day: pnpm also enforces this value on Hostinger,
 # so a longer age here rejects packages Hostinger itself would accept.
 minimumReleaseAge: 1440
+
+# Security patches (Hostinger scan, 5 Dec 2026). flatted 3.5.1 rather than
+# 3.6.x so the version is older than minimumReleaseAge on Hostinger.
+overrides:
+  flatted: 3.5.1
+  cross-spawn: ^7.1.2
+  'minimatch@10': 11.0.10
