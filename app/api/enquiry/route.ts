@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
+import { spamReasons, looksLikeSpam } from '../../lib/spamCheck';
 
 // Set ENQUIRY_TO in Vercel to change the lead inbox without a code change.
 const LEADS_TO = process.env.ENQUIRY_TO || 'marbleprodxb@gmail.com';
@@ -76,6 +77,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'invalid_phone' }, { status: 400 });
   }
 
+  // Flag, never drop: a flagged lead is still emailed with [SPAM?] in front.
+  const reasons = spamReasons(phone, `${name} ${work}`);
+  const spam = looksLikeSpam(reasons);
+
   const e = {
     type: escapeHtml(type),
     phone: escapeHtml(phone),
@@ -90,12 +95,13 @@ export async function POST(req: NextRequest) {
     const { error } = await resend.emails.send({
       from: LEADS_FROM,
       to: LEADS_TO,
-      subject: `[SofaShampooingDubai] New ${type.replace(/[\r\n]/g, ' ')}`,
+      subject: `${spam ? '[SPAM?] ' : ''}[SofaShampooingDubai] New ${type.replace(/[\r\n]/g, ' ')}`,
       html: `
         <div style="font-family:sans-serif;max-width:520px;margin:0 auto;padding:32px;background:#f3f7f4;border-radius:12px;border-top:4px solid #0D9488;">
           <div style="margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:#0D9488;font-weight:700;">sofashampooingdubai.com</div>
           <h2 style="margin:0 0 24px;font-size:22px;color:#1a2e1a;">New ${e.type}</h2>
           <table style="width:100%;border-collapse:collapse;">
+            ${spam ? `<tr><td style="padding:10px 0;border-bottom:1px solid #d4e5d4;color:#b91c1c;width:110px;">Spam check</td><td style="padding:10px 0;border-bottom:1px solid #d4e5d4;font-weight:600;color:#b91c1c;">${escapeHtml('Looks like spam: ' + reasons.join(', '))}</td></tr>` : ''}
             <tr><td style="padding:10px 0;border-bottom:1px solid #d4e5d4;color:#666;width:110px;">Name</td><td style="padding:10px 0;border-bottom:1px solid #d4e5d4;font-weight:600;color:#1a2e1a;">${e.name}</td></tr>
             <tr><td style="padding:10px 0;border-bottom:1px solid #d4e5d4;color:#666;">Phone</td><td style="padding:10px 0;border-bottom:1px solid #d4e5d4;font-weight:600;color:#1a2e1a;">${e.phone}</td></tr>
             <tr><td style="padding:10px 0;border-bottom:1px solid #d4e5d4;color:#666;">Service</td><td style="padding:10px 0;border-bottom:1px solid #d4e5d4;color:#1a2e1a;">${e.work}</td></tr>
